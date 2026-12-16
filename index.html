@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mugugno · Clique</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0b1216">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mugugno">
+</head>
+<body>
+<aside class="side">
+  <div class="brand"><img src="logo.png" alt="Clique"><span>Mugugno</span></div>
+  <nav>
+    <button class="nav active" data-view="counter">Counter</button>
+    <button class="nav" data-view="charts">Grafici</button>
+    <button class="nav" data-view="history">Storico</button>
+    <button class="nav" data-view="members">Membri</button>
+  </nav>
+  <button id="btnInstall" class="install hidden">Installa app</button>
+  <div class="side-foot"><div class="total-label">Punti lamentela totali</div><div id="grandTotal" class="total-num">0</div></div>
+</aside>
+
+<main>
+  <!-- COUNTER -->
+  <section id="view-counter" class="view active">
+    <header class="vh"><h1>Chi si è lamentato?</h1><p class="sub">Premi <b>+</b>, scrivi il tema e scegli quanto vale la lamentela.</p></header>
+    <div id="cards" class="cards"></div>
+  </section>
+
+  <!-- CHARTS -->
+  <section id="view-charts" class="view">
+    <header class="vh row">
+      <div><h1>Grafici</h1><p class="sub">Statistiche ufficiali della Clique.</p></div>
+      <div class="seg" id="range">
+        <button data-range="7">7 giorni</button>
+        <button data-range="30">30 giorni</button>
+        <button data-range="365">Anno</button>
+        <button data-range="0" class="on">Sempre</button>
+      </div>
+    </header>
+    <div class="tiles" id="tiles"></div>
+    <div class="grid2">
+      <div class="panel"><h2>Punti per persona</h2><div class="cwrap"><canvas id="chPeople"></canvas></div></div>
+      <div class="panel"><h2>Temi più pesanti <span class="hint">(punti)</span></h2><div class="cwrap"><canvas id="chTopics"></canvas></div></div>
+      <div class="panel wide"><h2>Andamento nel tempo <span class="hint">(cumulativo)</span></h2><div class="cwrap tall"><canvas id="chTime"></canvas></div></div>
+      <div class="panel wide"><h2>Chi si lamenta di cosa</h2><div id="heat" class="heat"></div></div>
+    </div>
+    <div id="emptyCharts" class="empty hidden">Ancora nessuna lamentela in questo periodo. Incredibile.</div>
+  </section>
+
+  <!-- HISTORY -->
+  <section id="view-history" class="view">
+    <header class="vh row">
+      <div><h1>Storico</h1><p class="sub">Tutte le lamentele registrate.</p></div>
+      <div class="tools">
+        <input id="hSearch" placeholder="Cerca tema o nota…">
+        <select id="hPerson"></select>
+        <button id="btnCsv" class="ghost">Esporta CSV</button>
+      </div>
+    </header>
+    <div id="hList" class="hlist"></div>
+  </section>
+
+  <!-- MEMBERS -->
+  <section id="view-members" class="view">
+    <header class="vh"><h1>Membri</h1><p class="sub">Modifica nomi e titoli, o aggiungi qualcuno alla Clique.</p></header>
+    <div id="mList" class="mlist"></div>
+    <form id="mAdd" class="madd">
+      <input id="mName" placeholder="Nome" required>
+      <input id="mRole" placeholder="Titolo (opzionale)">
+      <button class="primary">Aggiungi membro</button>
+    </form>
+  </section>
+</main>
+
+<!-- MODAL -->
+<div id="modal" class="modal hidden">
+  <form id="mForm" class="dialog">
+    <div class="dhead"><div id="dAvatar" class="avatar big"></div><div><div class="dtitle">Di cosa si lamenta <span id="dName"></span>?</div><div class="sub" id="dCount"></div></div></div>
+    <label>Tema</label>
+    <input id="fTopic" list="topicList" placeholder="Es. Lavoro, Caldo, Traffico…" autocomplete="off" required>
+    <datalist id="topicList"></datalist>
+    <div id="chips" class="chips"></div>
+    <label>Quanto vale?</label>
+    <div class="weights" id="weights">
+      <button type="button" data-w="1" class="on"><b>+1</b><span>Normale</span></button>
+      <button type="button" data-w="2"><b>+2</b><span>Seria</span></button>
+      <button type="button" data-w="3"><b>+3</b><span>Pesante</span></button>
+      <button type="button" data-w="5"><b>+5</b><span>Leggendaria</span></button>
+    </div>
+    <label>Nota <span class="hint">(opzionale)</span></label>
+    <input id="fNote" placeholder="Citazione testuale, contesto…" autocomplete="off">
+    <div class="dactions"><button type="button" id="fCancel" class="ghost">Annulla</button><button class="primary" id="fSubmit">+1 Lamentela</button></div>
+  </form>
+</div>
+
+<!-- LOGIN (web only) -->
+<div id="login" class="modal login hidden">
+  <form id="loginForm" class="dialog">
+    <img src="logo.png" alt="Clique" class="login-logo">
+    <div class="dtitle" style="text-align:center">Mugugno</div>
+    <label>Password della Clique</label>
+    <input id="loginPwd" type="password" autocomplete="current-password" required>
+    <div id="loginErr" class="err hidden">Password sbagliata.</div>
+    <div class="dactions"><button class="primary" style="width:100%">Entra</button></div>
+  </form>
+</div>
+
+<div id="toast" class="toast hidden"><span id="toastMsg"></span><button id="toastUndo">Annulla</button></div>
+
+<script src="vendor/chart.umd.min.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
+<script src="store-supabase.js"></script>
+<script src="pwa.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
