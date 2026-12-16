@@ -110,41 +110,83 @@ input:focus,select:focus{border-color:var(--teal)}
 .wbadge.hi{background:#3a2a0a;color:#d28e05}
 
 .avatar{color:#0b1216}
-.card{border-top:4px solid var(--line)}
+.card{border-top:4px solid var(--c, var(--line))}
 .mrow input[type=color]{flex:none;width:38px;height:38px;padding:3px;cursor:pointer;border-radius:8px}
 
 .login{background:var(--bg)}
 .login-logo{width:110px;align-self:center;margin-bottom:4px}
 .err{color:var(--danger);font-size:13px}
 
-/* phone / narrow window */
-@media (max-width:760px){
-  body{flex-direction:column;overflow:auto}
-  .side{width:auto;flex-direction:row;align-items:center;padding:8px 12px;border-right:0;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;gap:10px}
-  .brand{flex-direction:row;margin:0;gap:8px}.brand img{width:64px}.brand span{display:none}
-  nav{flex-direction:row;gap:2px;overflow-x:auto}
-  .nav{padding:8px 10px;font-size:13px}
-  .side-foot{display:none}
-  main{padding:18px 14px;overflow:visible}
-  h1{font-size:21px}
-  .cards{grid-template-columns:1fr 1fr;gap:10px}
-  .card{padding:12px;gap:10px}.card .top{gap:8px}.card .nm{font-size:15px}
-  .avatar{width:38px;height:38px;font-size:13px}
-  .count{font-size:32px}.count small{display:block;margin:4px 0 0}
-  .crown{position:static;order:-1;margin-bottom:-6px}
-  .tiles{grid-template-columns:1fr 1fr}
-  .grid2{grid-template-columns:1fr}
-  .dialog{width:94vw;padding:16px}
-  .weights{grid-template-columns:1fr 1fr}
-  .tools{flex-wrap:wrap}.tools input{flex:1}
-  .hrow{flex-wrap:wrap}.hrow .d{width:100%;order:3;padding-left:50px}
-  .mrow{flex-wrap:wrap}.madd{flex-direction:column}
-}
 .panel,.tile{min-width:0}
-@media (max-width:760px){ main{overflow-x:hidden} .seg{width:100%} .seg button{flex:1;padding:6px 4px} }
-
 .install{margin-top:14px;background:var(--teal-d);border:1px solid var(--teal);color:var(--text);border-radius:8px;padding:9px 12px;cursor:pointer;font-weight:600}
 .install:hover{background:var(--accent)}
-@media (max-width:760px){ .install{margin:0 0 0 auto;padding:6px 10px;font-size:12px;flex:none} }
-/* installed app: respect notch / home bar */
-@media (display-mode: standalone){ .side{padding-top:max(8px, env(safe-area-inset-top))} main{padding-bottom:max(18px, env(safe-area-inset-bottom))} }
+
+/* ================= phone: everything in one column ================= */
+@media (max-width:760px){
+  body{flex-direction:column;overflow:auto}
+  main{padding:16px 14px calc(84px + env(safe-area-inset-bottom));overflow-x:hidden}
+
+  /* top bar: logo + install */
+  .side{width:auto;flex-direction:row;align-items:center;justify-content:space-between;padding:10px 16px;padding-top:max(10px, env(safe-area-inset-top));
+        border-right:0;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:6;background:#0b1216}
+  .brand{flex-direction:row;margin:0;gap:10px;align-items:center}
+  .brand img{width:58px}
+  .brand span{display:inline;font-size:11px}
+  .side-foot{display:none}
+  .install{margin:0;padding:6px 12px;font-size:12px;flex:none}
+
+  /* bottom tab bar */
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:6;flex-direction:row;gap:0;background:rgba(11,18,22,.96);backdrop-filter:blur(10px);
+      border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+  .nav{flex:1;text-align:center;padding:12px 4px;font-size:14px;border-radius:10px}
+
+  h1{font-size:22px}
+  .vh{margin-bottom:16px}
+  .vh.row{flex-direction:column;align-items:stretch}
+
+  /* member cards: one per row, compact */
+  .cards{grid-template-columns:1fr;gap:10px}
+  .card{display:grid;grid-template-columns:1fr auto;grid-template-areas:"crown crown" "top count" "last plus";
+        column-gap:12px;row-gap:8px;padding:12px 14px;align-items:center;border-top-width:0;border-left:4px solid var(--line)}
+  .card{border-left-color:var(--c, var(--line))}
+  .crown{grid-area:crown;position:static;font-size:11px;margin-bottom:-2px}
+  .card .top{grid-area:top;gap:10px;min-width:0}
+  .card .top > div:last-child{min-width:0}
+  .card .nm{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .avatar{width:40px;height:40px;font-size:14px}
+  .count{grid-area:count;font-size:30px;text-align:right}
+  .count small{display:block;margin:2px 0 0;font-size:11px}
+  .last{grid-area:last;min-width:0}
+  .plus{grid-area:plus;padding:9px 16px;font-size:14px;border-radius:99px;white-space:nowrap}
+
+  /* charts page */
+  .seg{width:100%}.seg button{flex:1;padding:8px 4px}
+  .tiles{grid-template-columns:1fr;gap:8px}
+  .tile{display:grid;grid-template-columns:1fr auto;grid-template-areas:"k v" "s v";align-items:center;padding:12px 14px}
+  .tile .k{grid-area:k}.tile .s{grid-area:s}
+  .tile .v{grid-area:v;font-size:24px;margin:0;max-width:52vw;text-align:right}
+  .grid2{grid-template-columns:1fr;gap:12px}
+  .panel{padding:14px}
+  .cwrap{height:260px}
+
+  /* history */
+  .tools{flex-direction:column}.tools input,.tools select,.tools button{width:100%}
+  .hrow{flex-wrap:wrap;gap:10px}.hrow .d{width:100%;order:3;padding-left:46px}
+
+  /* members */
+  .mlist{max-width:none}
+  .mrow{flex-wrap:wrap}.mrow input:not([type=color]){flex:1 1 40%}
+  .madd{flex-direction:column;max-width:none}
+
+  /* + Lamentela dialog as a bottom sheet */
+  .modal{place-items:end stretch}
+  .dialog{width:100%;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));border-bottom:0}
+  .dialog input{font-size:16px} /* avoid iOS zoom on focus */
+  .weights{grid-template-columns:repeat(4,1fr)}
+  .weights button{padding:8px 2px}.weights button b{font-size:17px}.weights button span{font-size:10px}
+  .dactions button{flex:1;padding:12px}
+
+  .login .dialog{border-radius:18px;margin:0 14px;width:auto}
+  .login{place-items:center stretch}
+  .toast{bottom:calc(84px + env(safe-area-inset-bottom));width:calc(100% - 28px);justify-content:space-between}
+}

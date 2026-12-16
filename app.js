@@ -90,7 +90,7 @@ function renderCards() {
   $('#cards').innerHTML = ranked().map((m) => {
     const n = countFor(m.id);
     const last = [...data.entries].reverse().find((e) => e.memberId === m.id);
-    return `<div class="card" data-id="${m.id}" style="border-top-color:${colorOf(m)}">
+    return `<div class="card" data-id="${m.id}" style="--c:${colorOf(m)}">
       ${n && n === max ? '<span class="crown">👑 Re delle lamentele</span>' : ''}
       <div class="top">${avatarHtml(m)}<div><div class="nm">${esc(m.name)}</div>${m.role ? `<span class="role">${esc(m.role)}</span>` : ''}</div></div>
       <div class="count">${n}<small>punt${n === 1 ? 'o' : 'i'} · ${nFor(m.id)} lamentel${nFor(m.id) === 1 ? 'a' : 'e'}</small></div>

@@ -1,7 +1,7 @@
 // Service worker: makes the site installable and opens instantly.
 // Network first (so updates arrive immediately), cache as fallback when offline.
 // Supabase requests (other origin) are never cached.
-const CACHE = 'mugugno-mxqbnvyo';
+const CACHE = 'mugugno-mxqct1nz';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'config.js', 'store-supabase.js', 'pwa.js',
   'vendor/chart.umd.min.js', 'vendor/supabase.js', 'logo.png', 'icon-192.png', 'manifest.webmanifest'];
 
