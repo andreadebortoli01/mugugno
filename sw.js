@@ -1,8 +1,8 @@
 // Service worker: makes the site installable and opens instantly.
 // Network first (so updates arrive immediately), cache as fallback when offline.
 // Supabase requests (other origin) are never cached.
-const CACHE = 'mugugno-mxrb6a71';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'config.js', 'store-supabase.js', 'pwa.js',
+const CACHE = 'mugugno-mxrh36up';
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'borsa.js', 'config.js', 'store-supabase.js', 'pwa.js',
   'vendor/chart.umd.min.js', 'vendor/supabase.js', 'logo.png', 'icon-192.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {

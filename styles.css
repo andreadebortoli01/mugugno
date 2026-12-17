@@ -194,3 +194,44 @@ input:focus,select:focus{border-color:var(--teal)}
 .fhint{font-size:12px;color:var(--text-2);min-height:0}
 .fhint:empty{display:none}
 .chip.on{border-color:var(--teal);background:var(--teal-d);color:var(--text)}
+
+/* ---------- Borsa del Mugugno ---------- */
+.brand img{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:none;transition:filter .2s}
+.who{display:flex;align-items:center;gap:8px;color:var(--text-2);font-size:13px}
+.bform{display:flex;flex-direction:column;gap:8px}
+.bform label{font-size:12px;color:var(--text-2);margin-top:4px}
+.bform .primary{margin-top:8px;padding:11px}
+.bform .primary:disabled{opacity:.5;cursor:default}
+.stepper{display:flex;gap:6px}
+.stepper input{flex:1;text-align:center;font-size:20px;font-weight:700}
+.stepper button{width:48px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;font-size:20px;cursor:pointer}
+.blist{display:flex;flex-direction:column;gap:6px}
+.brow{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.brow.me{border-color:var(--teal)}
+.brow .avatar{width:32px;height:32px;font-size:12px}
+.brow .main{flex:1;min-width:0}
+.brow .pos{width:18px;color:var(--text-2);font-weight:700;text-align:center}
+.credits{font-size:20px;font-weight:700}.credits small{font-size:11px;color:var(--text-2);font-weight:400}
+.market{display:flex;flex-direction:column;gap:6px}
+.mrk{display:grid;grid-template-columns:auto minmax(90px,1fr) 120px repeat(4,72px);align-items:center;gap:12px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.mrk .avatar{width:32px;height:32px;font-size:12px}
+.mrk .main{min-width:0}
+.spark{display:flex;align-items:flex-end;gap:2px;height:30px}
+.spark i{flex:1;border-radius:2px 2px 0 0;min-height:2px}
+.num{text-align:right;display:flex;flex-direction:column}
+.num b{font-size:17px}.num span{font-size:11px;color:var(--text-2)}
+.up{color:#eb6263}.down{color:#0aac23}.flat{color:var(--text-2)}
+.hweek{margin-bottom:14px}
+.hwk{font-weight:600;margin-bottom:6px;color:var(--teal)}
+.hgroup{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:6px}
+.hbets{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.hb{font-size:12px;padding:2px 9px;border-radius:99px;background:var(--surface-2);color:var(--text-2)}
+.hb.w{background:#0e3a1c;color:#5fd07a}.hb.l{background:#3a1414;color:#f08a8a}
+.brules{margin-top:16px;line-height:1.6}
+@media (max-width:760px){
+  .who{width:100%;justify-content:space-between}.who select{flex:1}
+  .mrk{display:flex;flex-wrap:wrap;gap:8px 10px}
+  .mrk .main{flex:1}
+  .mrk .spark{width:96px;flex:none}
+  .mrk .num{flex:1 1 20%;text-align:center;background:var(--surface);border-radius:8px;padding:4px 0}
+}

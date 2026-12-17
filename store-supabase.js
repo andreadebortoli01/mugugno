@@ -8,6 +8,8 @@
   const toMember = (m) => ({ id: m.id, name: m.name, role: m.role || '', slot: m.slot, color: m.color || null });
   const fromEntry = (r) => ({ id: r.id, memberId: r.member_id, topic: r.topic, weight: r.weight, note: r.note || '', ts: Number(r.ts) });
   const toEntry = (e) => ({ id: e.id, member_id: e.memberId, topic: e.topic, weight: e.weight || 1, note: e.note || '', ts: e.ts });
+  const fromBet = (r) => ({ id: r.id, playerId: r.player_id, targetId: r.target_id, week: r.week_start, guess: r.guess, stake: r.stake, createdAt: r.created_at });
+  const toBet = (b) => ({ id: b.id, player_id: b.playerId, target_id: b.targetId, week_start: b.week, guess: b.guess, stake: b.stake });
   const check = ({ data, error }) => { if (error) throw error; return data; };
 
   async function selectAll(table, order) {
@@ -39,8 +41,8 @@
     },
 
     async load() {
-      const [members, entries] = await Promise.all([selectAll('members', 'created_at'), selectAll('entries', 'ts')]);
-      return { members: members.map(fromMember), entries: entries.map(fromEntry) };
+      const [members, entries, bets] = await Promise.all([selectAll('members', 'created_at'), selectAll('entries', 'ts'), selectAll('bets', 'created_at')]);
+      return { members: members.map(fromMember), entries: entries.map(fromEntry), bets: bets.map(fromBet) };
     },
 
     async apply(op) {
@@ -49,6 +51,8 @@
         case 'deleteEntry': return check(await sb.from('entries').delete().eq('id', op.id));
         case 'addMember': return check(await sb.from('members').insert(toMember(op.member)));
         case 'updateMember': return check(await sb.from('members').update(toMember(op.member)).eq('id', op.member.id));
+        case 'addBet': return check(await sb.from('bets').insert(toBet(op.bet)));
+        case 'deleteBet': return check(await sb.from('bets').delete().eq('id', op.id));
         case 'deleteMember': return check(await sb.from('members').delete().eq('id', op.id)); // entries cascade
       }
     },
@@ -57,6 +61,7 @@
       sb.channel('clique')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'entries' }, cb)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, cb)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'bets' }, cb)
         .subscribe();
     },
 

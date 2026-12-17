@@ -32,6 +32,7 @@ async function init() {
 }
 async function reload() {
   data = await store.load();
+  data.bets = data.bets || [];
   data.members.forEach((m, i) => { if (m.slot == null) m.slot = i; });
 }
 // apply one change to storage; on failure re-sync with what is really stored
@@ -79,6 +80,7 @@ function renderAll() {
   if ($('#view-charts').classList.contains('active')) renderCharts();
   if ($('#view-history').classList.contains('active')) renderHistory();
   if ($('#view-members').classList.contains('active')) renderMembers();
+  if ($('#view-borsa').classList.contains('active')) renderBorsa();
 }
 
 function avatarHtml(m, cls = '') {
@@ -158,12 +160,14 @@ async function submitEntry(ev) {
   renderAll();
   const card = document.querySelector(`.card[data-id="${id}"]`);
   if (card) card.classList.add('bump');
-  toast(`+${weight} a ${member(id).name}: “${topic}”` + (weight > 1 ? ` (${W_LABEL[weight]})` : ''));
+  toast(`+${weight} a ${member(id).name}: “${topic}”` + (weight > 1 ? ` (${W_LABEL[weight]})` : ''), true);
 }
 
 let toastTimer;
-function toast(msg) {
+// canUndo: only the toast right after a complaint offers "Annulla" (it removes that complaint)
+function toast(msg, canUndo = false) {
   $('#toastMsg').textContent = msg;
+  $('#toastUndo').classList.toggle('hidden', !canUndo);
   $('#toast').classList.remove('hidden');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $('#toast').classList.add('hidden'), 5000);
@@ -374,6 +378,7 @@ function bind() {
     if (!confirm(`Rimuovere ${m.name} dalla Clique?` + (n ? ` Verranno cancellate anche le sue ${n} lamentele.` : ''))) return;
     data.members = data.members.filter((x) => x.id !== m.id);
     data.entries = data.entries.filter((x) => x.memberId !== m.id);
+    data.bets = data.bets.filter((x) => x.playerId !== m.id && x.targetId !== m.id);
     renderAll(); await persist({ type: 'deleteMember', id: m.id });
   });
   $('#mAdd').addEventListener('submit', async (e) => {
@@ -386,4 +391,5 @@ function bind() {
   });
 }
 
+// borsa.js (hidden betting game) is loaded after this file; init waits for the store first
 init();

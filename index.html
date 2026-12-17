@@ -78,6 +78,47 @@
       <button class="primary">Aggiungi membro</button>
     </form>
   </section>
+
+<!-- BORSA (hidden: long-press the logo for 10 s) -->
+  <section id="view-borsa" class="view">
+    <header class="vh row">
+      <div><h1>Borsa del Mugugno</h1><p class="sub">Scommesse settimanali sulle lamentele. Crediti finti, onore vero.</p></div>
+      <div class="tools"><label class="who">Giochi come <select id="bPlayer"></select></label><button id="bClose" class="ghost">Esci</button></div>
+    </header>
+    <div id="bWallet" class="tiles"></div>
+    <div class="grid2">
+      <div class="panel">
+        <h2>Scommetti <span class="hint" id="bWeekLabel"></span></h2>
+        <form id="bForm" class="bform">
+          <label>Su chi</label><select id="bTarget"></select>
+          <label>Quante lamentele farà nella settimana</label>
+          <div class="stepper"><button type="button" data-step="-1">−</button><input id="bGuess" type="number" inputmode="numeric" min="0" max="999" value="0"><button type="button" data-step="1">+</button></div>
+          <div id="bGuessHint" class="fhint"></div>
+          <label>Puntata (crediti)</label>
+          <input id="bStake" type="number" inputmode="numeric" min="1" value="10">
+          <div class="chips" id="bStakeChips"><button type="button" class="chip" data-s="10">10</button><button type="button" class="chip" data-s="25">25</button><button type="button" class="chip" data-s="50">50</button><button type="button" class="chip" data-s="all">Tutto</button></div>
+          <button class="primary" id="bSubmit">Scommetti</button>
+        </form>
+        <h2 style="margin-top:18px">Le tue puntate</h2>
+        <div id="bMine" class="blist"></div>
+      </div>
+      <div class="panel">
+        <h2>Classifica crediti</h2>
+        <div id="bBoard" class="blist"></div>
+      </div>
+      <div class="panel wide">
+        <h2>Mercato <span class="hint">lamentele per settimana · ultime 8 settimane</span></h2>
+        <div id="bMarket" class="market"></div>
+      </div>
+      <div class="panel wide">
+        <h2>Settimane chiuse</h2>
+        <div id="bHistory"></div>
+      </div>
+    </div>
+    <p class="hint brules">Regole: tutti partono da 100 crediti. Le puntate sulla settimana (lunedì–domenica) si chiudono lunedì alle 23:59.
+      A fine settimana, per ogni persona, chi si avvicina di più al numero di lamentele vince tutte le puntate fatte su di lei, divise tra i vincitori in proporzione alla puntata.
+      Chi indovina il numero esatto prende anche un bonus del 50% della sua puntata.</p>
+  </section>
 </main>
 
 <!-- MODAL -->
@@ -122,5 +163,6 @@
 <script src="store-supabase.js"></script>
 <script src="pwa.js"></script>
 <script src="app.js"></script>
+<script src="borsa.js"></script>
 </body>
 </html>
