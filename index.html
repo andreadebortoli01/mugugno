@@ -70,7 +70,15 @@
 
   <!-- MEMBERS -->
   <section id="view-members" class="view">
-    <header class="vh"><h1>Membri</h1><p class="sub">Modifica nomi e titoli, o aggiungi qualcuno alla Clique.</p></header>
+    <header class="vh"><h1>Membri</h1><p class="sub">Il tuo account, nomi, titoli e colori della Clique.</p></header>
+    <div id="acct" class="acct hidden">
+      <div class="acct-row"><div id="acctAv"></div><div class="main"><b id="acctName"></b><div class="hint" id="acctEmail"></div></div>
+        <button id="acctPwdBtn" class="ghost">Cambia password</button><button id="acctOut" class="ghost">Esci</button></div>
+      <form id="acctPwd" class="acct-pwd hidden">
+        <input id="acctNew" type="password" autocomplete="new-password" minlength="8" placeholder="Nuova password (almeno 8 caratteri)" required>
+        <button class="primary">Salva</button>
+      </form>
+    </div>
     <div id="mList" class="mlist"></div>
     <form id="mAdd" class="madd">
       <input id="mName" placeholder="Nome" required>
@@ -83,7 +91,7 @@
   <section id="view-borsa" class="view">
     <header class="vh row">
       <div><h1>Borsa del Mugugno</h1><p class="sub">Scommesse settimanali sulle lamentele. Crediti finti, onore vero.</p></div>
-      <div class="tools"><label class="who">Giochi come <select id="bPlayer"></select></label><button id="bClose" class="ghost">Esci</button></div>
+      <div class="tools"><div class="who" id="bWho"></div><button id="bClose" class="ghost">Esci</button></div>
     </header>
     <div id="bWallet" class="tiles"></div>
     <div class="grid2">
@@ -91,8 +99,18 @@
         <h2>Scommetti <span class="hint" id="bWeekLabel"></span></h2>
         <form id="bForm" class="bform">
           <label>Su chi</label><select id="bTarget"></select>
-          <label>Quante lamentele farà nella settimana</label>
-          <div class="stepper"><button type="button" data-step="-1">−</button><input id="bGuess" type="number" inputmode="numeric" min="0" max="999" value="0"><button type="button" data-step="1">+</button></div>
+          <label>Su cosa scommetti</label>
+          <div class="seg" id="bKind"><button type="button" data-k="count" class="on">Quante lamentele</button><button type="button" data-k="topic">Di cosa si lamenterà</button></div>
+          <div id="bCountBox" class="bbox">
+            <label>Quante lamentele farà nella settimana</label>
+            <div class="stepper"><button type="button" data-step="-1">−</button><input id="bGuess" type="number" inputmode="numeric" min="0" max="999" value="0"><button type="button" data-step="1">+</button></div>
+          </div>
+          <div id="bTopicBox" class="bbox hidden">
+            <label>Il tema di cui si lamenterà di più</label>
+            <input id="bTopic" list="bTopicList" placeholder="Es. Lavoro, Caldo, Traffico…" autocomplete="off" maxlength="80">
+            <datalist id="bTopicList"></datalist>
+            <div class="chips" id="bTopicChips"></div>
+          </div>
           <div id="bGuessHint" class="fhint"></div>
           <label>Puntata (crediti)</label>
           <input id="bStake" type="number" inputmode="numeric" min="1" value="10">
@@ -115,9 +133,13 @@
         <div id="bHistory"></div>
       </div>
     </div>
-    <p class="hint brules">Regole: tutti partono da 100 crediti. Le puntate sulla settimana (lunedì–domenica) si chiudono lunedì alle 23:59.
-      A fine settimana, per ogni persona, chi si avvicina di più al numero di lamentele vince tutte le puntate fatte su di lei, divise tra i vincitori in proporzione alla puntata.
-      Chi indovina il numero esatto prende anche un bonus del 50% della sua puntata.</p>
+    <div class="hint brules">
+      <b>Regole.</b> Tutti partono da 100 crediti. Si punta sulla settimana lunedì–domenica; le puntate si chiudono lunedì alle 23:59, poi si gioca sulla settimana dopo.
+      Le puntate degli altri restano segrete finché la settimana non si chiude.<br>
+      <b>Quante lamentele:</b> chi si avvicina di più al numero vince tutte le puntate di quel tipo su quella persona, divise in proporzione a quanto ha puntato. Numero esatto: +50% di bonus.<br>
+      <b>Di cosa si lamenterà:</b> vince chi indovina il tema più frequente della settimana (a pari merito valgono tutti), +25% di bonus. Se nessuno indovina, le puntate vengono restituite.<br>
+      I crediti li calcola il server: nessuno può modificarli.
+    </div>
   </section>
 </main>
 
@@ -143,16 +165,44 @@
   </form>
 </div>
 
-<!-- LOGIN (web only) -->
+<!-- LOGIN (web only): accedi / registrati / chi sei -->
 <div id="login" class="modal login hidden">
-  <form id="loginForm" class="dialog">
+  <div class="dialog">
     <img src="logo.png" alt="Clique" class="login-logo">
     <div class="dtitle" style="text-align:center">Mugugno</div>
-    <label>Password della Clique</label>
-    <input id="loginPwd" type="password" autocomplete="current-password" required>
-    <div id="loginErr" class="err hidden">Password sbagliata.</div>
-    <div class="dactions"><button class="primary" style="width:100%">Entra</button></div>
-  </form>
+    <form id="paneLogin" class="pane">
+      <label>Email</label>
+      <input id="lEmail" type="email" autocomplete="username" placeholder="nome@cliquesrl.it" required>
+      <label>Password</label>
+      <input id="lPwd" type="password" autocomplete="current-password" required>
+      <div class="err hidden"></div>
+      <button class="primary">Entra</button>
+      <p class="hint center">Prima volta? <a href="#" data-pane="paneSignup">Crea il tuo account</a></p>
+      <p class="hint center">Password dimenticata? Chiedi a chi gestisce Mugugno.</p>
+    </form>
+    <form id="paneSignup" class="pane hidden">
+      <label>Email aziendale</label>
+      <input id="sEmail" type="email" autocomplete="username" placeholder="nome@cliquesrl.it" required>
+      <label>Scegli una password <span class="hint">(almeno 8 caratteri)</span></label>
+      <input id="sPwd" type="password" autocomplete="new-password" minlength="8" required>
+      <label>Ripeti la password</label>
+      <input id="sPwd2" type="password" autocomplete="new-password" minlength="8" required>
+      <div class="err hidden"></div>
+      <button class="primary">Crea account</button>
+      <p class="hint center">Hai già un account? <a href="#" data-pane="paneLogin">Accedi</a></p>
+    </form>
+    <form id="paneClaim" class="pane hidden">
+      <p class="center">Ultimo passo: chi sei nella Clique?<br><span class="hint" id="cWho"></span></p>
+      <label>Il tuo nome</label>
+      <select id="cMember" required></select>
+      <label>Codice Clique</label>
+      <input id="cCode" type="password" autocomplete="off" required>
+      <div class="hint">È la vecchia password di gruppo di Mugugno: serve solo questa volta.</div>
+      <div class="err hidden"></div>
+      <button class="primary">Conferma</button>
+      <p class="hint center"><a href="#" id="cLogout">Esci</a></p>
+    </form>
+  </div>
 </div>
 
 <div id="toast" class="toast hidden"><span id="toastMsg"></span><button id="toastUndo">Annulla</button></div>

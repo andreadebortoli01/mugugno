@@ -235,3 +235,29 @@ input:focus,select:focus{border-color:var(--teal)}
   .mrk .spark{width:96px;flex:none}
   .mrk .num{flex:1 1 20%;text-align:center;background:var(--surface);border-radius:8px;padding:4px 0}
 }
+
+/* ---------- accounts ---------- */
+.pane{display:flex;flex-direction:column;gap:8px}
+.pane .primary{margin-top:8px;padding:11px}
+.pane .primary:disabled{opacity:.6;cursor:default}
+.center{text-align:center}
+.login a{color:var(--teal);text-decoration:none;font-weight:600}
+.login p{margin:4px 0}
+.login select{width:100%}
+.acct{max-width:640px;background:var(--surface);border:1px solid var(--teal);border-radius:12px;padding:12px 14px;margin-bottom:16px;display:flex;flex-direction:column;gap:10px}
+.acct-row{display:flex;align-items:center;gap:10px}
+.acct-row .main{flex:1;min-width:0}
+.acct-row .hint{overflow:hidden;text-overflow:ellipsis}
+.acct-pwd{display:flex;gap:8px}.acct-pwd input{flex:1}
+.acc-badge{font-size:11px;color:var(--text-2);border:1px solid var(--line);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.del-sp{width:28px;flex:none}
+.bbox{display:flex;flex-direction:column;gap:8px}
+#bKind{width:100%}#bKind button{flex:1}
+.who .avatar{width:24px;height:24px;font-size:10px;margin:0 2px 0 6px}
+.chip small{opacity:.7;margin-left:3px}
+@media (max-width:760px){
+  .acct{max-width:none}
+  .acct-row{flex-wrap:wrap}.acct-row .ghost{flex:1}
+  .acct-pwd{flex-direction:column}
+  .who{justify-content:flex-start}
+}

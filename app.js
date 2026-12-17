@@ -4,7 +4,7 @@ const SERIES = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23'
 const OTHER = '#6b7d86';
 const TEXT = '#eef3f5', TEXT2 = '#93a7b0', GRID = '#24353f', SURFACE = '#16222a';
 
-let data = { members: [], entries: [] };
+let data = { members: [], entries: [], bets: [], profiles: [] };
 let range = 0;
 let current = null;      // member id in modal
 let weight = 1;          // selected value in modal
@@ -19,6 +19,10 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const initials = (n) => n.trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 const colorOf = (m) => (m && m.color) || (m && m.slot != null && m.slot < SERIES.length ? SERIES[m.slot] : OTHER);
 const member = (id) => data.members.find((m) => m.id === id);
+const hasAccount = (id) => data.profiles.some((p) => p.memberId === id);
+const byUser = (uid) => { const p = data.profiles.find((x) => x.userId === uid); return p ? member(p.memberId) : null; };
+// you can delete what you recorded yourself (and old complaints without an author)
+const canDelete = (e) => !data.uid || !e.createdBy || e.createdBy === data.uid;
 const fmtDate = (ts) => new Date(ts).toLocaleString('it-IT', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 // `store` comes from store-local.js (desktop app) or store-supabase.js (web)
@@ -33,6 +37,8 @@ async function init() {
 async function reload() {
   data = await store.load();
   data.bets = data.bets || [];
+  data.profiles = data.profiles || [];
+  data.borsa = data.borsa || { results: [], pools: [], inplay: [] };
   data.members.forEach((m, i) => { if (m.slot == null) m.slot = i; });
 }
 // apply one change to storage; on failure re-sync with what is really stored
@@ -305,7 +311,8 @@ function renderHistory() {
     (!sel.value || e.memberId === sel.value) && (!q || e.topic.toLowerCase().includes(q) || (e.note || '').toLowerCase().includes(q)));
   $('#hList').innerHTML = rows.length ? rows.map((e) => {
     const m = member(e.memberId) || { name: '?', slot: null };
-    return `<div class="hrow">${avatarHtml(m)}<div class="main"><div><b>${esc(m.name)}</b> · <span class="t">${esc(e.topic)}</span><span class="wbadge${wOf(e) >= 3 ? ' hi' : ''}">+${wOf(e)}${wOf(e) > 1 ? ' ' + (W_LABEL[wOf(e)] || '') : ''}</span></div>${e.note ? `<div class="n">“${esc(e.note)}”</div>` : ''}</div><div class="d">${fmtDate(e.ts)}</div><button class="del" data-del="${e.id}" title="Elimina">✕</button></div>`;
+    const by = e.createdBy ? byUser(e.createdBy) : null;
+    return `<div class="hrow">${avatarHtml(m)}<div class="main"><div><b>${esc(m.name)}</b> · <span class="t">${esc(e.topic)}</span><span class="wbadge${wOf(e) >= 3 ? ' hi' : ''}">+${wOf(e)}${wOf(e) > 1 ? ' ' + (W_LABEL[wOf(e)] || '') : ''}</span></div>${e.note ? `<div class="n">“${esc(e.note)}”</div>` : ''}</div><div class="d">${fmtDate(e.ts)}${by ? `<br>segnata da ${esc(by.name)}` : ''}</div>${canDelete(e) ? `<button class="del" data-del="${e.id}" title="Elimina">✕</button>` : '<span class="del-sp"></span>'}</div>`;
   }).join('') : '<div class="empty">Nessuna lamentela trovata.</div>';
 }
 
@@ -318,10 +325,17 @@ function exportCsv() {
 
 /* ---------- members ---------- */
 function renderMembers() {
+  const acct = store.account && data.me ? member(data.me) : null;
+  $('#acct').classList.toggle('hidden', !acct);
+  if (acct) {
+    $('#acctAv').innerHTML = avatarHtml(acct);
+    $('#acctName').textContent = `Sei ${acct.name}`;
+    $('#acctEmail').textContent = store.account.email();
+  }
   $('#mList').innerHTML = data.members.map((m) => `<div class="mrow" data-id="${m.id}">${avatarHtml(m)}
     <input type="color" data-f="color" value="${colorOf(m)}" title="Colore">
     <input data-f="name" value="${esc(m.name)}"><input data-f="role" value="${esc(m.role || '')}" placeholder="Titolo">
-    <button class="del" data-rm="${m.id}" title="Rimuovi">✕</button></div>`).join('');
+    ${hasAccount(m.id) ? `<span class="acc-badge" title="Ha un account">${m.id === data.me ? 'tu' : 'account'}</span>` : `<button class="del" data-rm="${m.id}" title="Rimuovi">✕</button>`}</div>`).join('');
 }
 function freeSlot() {
   const used = new Set(data.members.map((m) => m.slot));
@@ -380,6 +394,15 @@ function bind() {
     data.entries = data.entries.filter((x) => x.memberId !== m.id);
     data.bets = data.bets.filter((x) => x.playerId !== m.id && x.targetId !== m.id);
     renderAll(); await persist({ type: 'deleteMember', id: m.id });
+  });
+  $('#acctOut').addEventListener('click', () => { if (confirm('Uscire da Mugugno su questo dispositivo?')) store.account.logout(); });
+  $('#acctPwdBtn').addEventListener('click', () => { $('#acctPwd').classList.toggle('hidden'); $('#acctNew').focus(); });
+  $('#acctPwd').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pw = $('#acctNew').value;
+    if (pw.length < 8) return toast('La password deve avere almeno 8 caratteri.');
+    try { await store.account.changePassword(pw); $('#acctNew').value = ''; $('#acctPwd').classList.add('hidden'); toast('Password cambiata.'); }
+    catch (err) { toast(err.message || String(err)); }
   });
   $('#mAdd').addEventListener('submit', async (e) => {
     e.preventDefault();

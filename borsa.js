@@ -1,13 +1,13 @@
 'use strict';
 /* Borsa del Mugugno — hidden weekly betting game with play credits.
-   Opened by holding the logo for 10 seconds.
-   Balances are never stored: they are recomputed from the bets and the complaints,
-   so nobody can edit their own credits. Uses globals from app.js (data, $, esc, member, ...). */
+   Opened by holding the logo for 5 seconds.
+   Two bets per person per week: how many complaints, and which topic will be the most frequent.
+   The server settles the bets (bet_results) and checks the credits: the page only shows them.
+   Uses globals from app.js (data, $, esc, member, ranked, avatarHtml, colorOf, persist, toast, normTopic). */
 
 const START_CREDITS = 100;
-const EXACT_BONUS = 0.5;          // +50% of the stake for an exact guess
-const HOLD_MS = 10000;
-const PLAYER_KEY = 'mugugno-player';
+const HOLD_MS = 5000;
+let betKind = 'count';
 
 /* ---------- weeks (Monday 00:00 local time) ---------- */
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -26,73 +26,54 @@ function bettingWeek(now = new Date()) {
 const isOpen = (k, now = new Date()) => now < addDays(fromKey(k), 1);
 const isSettled = (k, now = new Date()) => now >= addDays(fromKey(k), 7);
 
-function weekCount(targetId, k) {
+function weekEntries(targetId, k) {
   const s = fromKey(k).getTime(), e = addDays(fromKey(k), 7).getTime();
-  return data.entries.filter((x) => x.memberId === targetId && x.ts >= s && x.ts < e).length;
+  return data.entries.filter((x) => x.memberId === targetId && x.ts >= s && x.ts < e);
+}
+const weekCount = (targetId, k) => weekEntries(targetId, k).length;
+const tkey = (t) => String(t || '').trim().toLowerCase();
+
+// topics by number of complaints in a list -> [{ topic, n }] most frequent first
+function topicStats(list) {
+  const c = {};
+  for (const e of list) { const k = tkey(e.topic); (c[k] = c[k] || { topic: e.topic, n: 0 }).n++; }
+  return Object.values(c).sort((a, b) => b.n - a.n);
+}
+// the week's most frequent topic(s) (ties all count, like on the server)
+function weekTop(targetId, k) {
+  const st = topicStats(weekEntries(targetId, k));
+  return st.length ? st.filter((x) => x.n === st[0].n) : [];
 }
 
-/* ---------- settlement ---------- */
-// For each settled (week, target): the closest guesses win the whole pool, split by stake.
-function settle() {
-  const groups = {};
-  for (const b of data.bets) if (isSettled(b.week)) (groups[b.week + '|' + b.targetId] = groups[b.week + '|' + b.targetId] || []).push(b);
-  const results = {};   // bet id -> { actual, diff, win, payout, bonus, net }
-  const weeks = {};     // week -> [{ targetId, actual, bets }]
-  for (const [key, bets] of Object.entries(groups)) {
-    const [week, targetId] = key.split('|');
-    const actual = weekCount(targetId, week);
-    const best = Math.min(...bets.map((b) => Math.abs(b.guess - actual)));
-    const winners = bets.filter((b) => Math.abs(b.guess - actual) === best);
-    const pool = bets.reduce((a, b) => a + b.stake, 0);
-    const winStake = winners.reduce((a, b) => a + b.stake, 0);
-    for (const b of bets) {
-      const win = winners.includes(b);
-      const payout = win ? Math.round((pool * b.stake) / winStake) : 0;
-      const bonus = win && best === 0 ? Math.round(b.stake * EXACT_BONUS) : 0;
-      results[b.id] = { actual, diff: Math.abs(b.guess - actual), win, payout, bonus, net: payout + bonus - b.stake };
-    }
-    (weeks[week] = weeks[week] || []).push({ targetId, actual, pool, bets });
-  }
-  return { results, weeks };
-}
-
-function wallets(results) {
+/* ---------- credits (from the server's settlement) ---------- */
+function wallets() {
   const w = {};
-  for (const m of data.members) w[m.id] = { balance: START_CREDITS, inPlay: 0, won: 0, bets: 0 };
-  for (const b of data.bets) {
-    const p = w[b.playerId]; if (!p) continue;
-    p.bets++;
-    const r = results[b.id];
-    if (r) { p.balance += r.net; if (r.net > 0) p.won++; }
-    else { p.balance -= b.stake; p.inPlay += b.stake; }
-  }
+  for (const m of data.members) w[m.id] = { total: START_CREDITS, inPlay: 0, won: 0, settled: 0 };
+  for (const r of data.borsa.results) { const p = w[r.playerId]; if (!p) continue; p.total += r.net; p.settled++; if (r.net > 0) p.won++; }
+  for (const x of data.borsa.inplay) if (w[x.playerId]) w[x.playerId].inPlay = x.stake;
+  for (const p of Object.values(w)) p.available = p.total - p.inPlay;
   return w;
 }
-
-/* ---------- player identity (shared login, so each device picks who it is) ---------- */
-const player = () => { const id = localStorage.getItem(PLAYER_KEY); return member(id) ? id : null; };
+const resultOf = (betId) => data.borsa.results.find((r) => r.betId === betId);
+const betText = (b) => (b.kind === 'topic' ? `si lamenterà di <b>${esc(b.topic)}</b>` : `farà <b>${b.guess}</b> lamentel${b.guess === 1 ? 'a' : 'e'}`);
 
 /* ---------- render ---------- */
 function renderBorsa() {
-  const { results, weeks } = settle();
-  const w = wallets(results);
-  const me = player();
+  const w = wallets();
+  const me = data.me && member(data.me) ? data.me : null;
   const bw = bettingWeek();
 
-  // who am I
-  const sel = $('#bPlayer');
-  sel.innerHTML = `<option value="">— scegli —</option>` + data.members.map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join('');
-  sel.value = me || '';
+  $('#bWho').innerHTML = me ? `Giochi come ${avatarHtml(member(me))}<b>${esc(member(me).name)}</b>` : '';
 
-  // wallet tiles
-  const board = data.members.map((m) => ({ m, ...w[m.id] })).sort((a, b) => b.balance + b.inPlay - (a.balance + a.inPlay));
-  const rank = me ? board.findIndex((x) => x.m.id === me) + 1 : 0;
+  const board = data.members.map((m) => ({ m, ...w[m.id] })).sort((a, b) => b.total - a.total || b.won - a.won);
+  const posOf = (t) => board.filter((x) => x.total > t).length + 1;   // ties share the position
+  const rank = me ? posOf(w[me].total) : 0;
   const mw = me ? w[me] : null;
   $('#bWallet').innerHTML = [
-    ['Crediti disponibili', mw ? mw.balance : '—', me ? `giochi come ${member(me).name}` : 'scegli chi sei in alto'],
+    ['Crediti disponibili', mw ? mw.available : '—', me ? `${mw.total} in totale` : ''],
     ['In gioco', mw ? mw.inPlay : '—', 'puntate non ancora chiuse'],
     ['Posizione', rank ? `${rank}°` : '—', `su ${data.members.length} giocatori`],
-    ['Scommesse vinte', mw ? mw.won : '—', mw ? `su ${mw.bets} puntate` : '']
+    ['Scommesse vinte', mw ? mw.won : '—', mw ? `su ${mw.settled} chiuse` : '']
   ].map(([k, v, s]) => `<div class="tile"><div class="k">${k}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join('');
 
   // bet form
@@ -101,69 +82,114 @@ function renderBorsa() {
   tSel.innerHTML = ranked().map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join('');
   if (tCur && member(tCur)) tSel.value = tCur;
   $('#bSubmit').disabled = !me;
-  $('#bSubmit').textContent = me ? 'Scommetti' : 'Prima scegli chi sei';
-  updateGuessHint();
+  setKind(betKind);
 
-  // my bets (open + this week's)
+  // my open bets
   const mine = data.bets.filter((b) => b.playerId === me && !isSettled(b.week)).sort((a, b) => (a.week < b.week ? 1 : -1));
-  $('#bMine').innerHTML = !me ? '<div class="hint">Scegli chi sei per vedere le tue puntate.</div>'
-    : mine.length ? mine.map((b) => {
-      const t = member(b.targetId) || { name: '?' };
-      const live = weekCount(b.targetId, b.week);
-      const started = new Date() >= fromKey(b.week);
-      return `<div class="brow">${avatarHtml(t)}<div class="main"><b>${esc(t.name)}</b>: pronostico <b>${b.guess}</b> · puntata ${b.stake}
-        <div class="hint">settimana ${weekLabel(b.week)}${started ? ` · finora ${live}` : ''}</div></div>
-        ${isOpen(b.week) ? `<button class="del" data-delbet="${b.id}" title="Ritira la puntata">✕</button>` : '<span class="hint">chiusa</span>'}</div>`;
-    }).join('') : '<div class="hint">Nessuna puntata aperta.</div>';
+  $('#bMine').innerHTML = mine.length ? mine.map((b) => {
+    const t = member(b.targetId) || { name: '?' };
+    const started = new Date() >= fromKey(b.week);
+    const live = b.kind === 'topic'
+      ? (() => { const top = weekTop(b.targetId, b.week); return top.length ? `finora in testa: ${top.map((x) => esc(x.topic)).join(' / ')}` : 'finora nessuna lamentela'; })()
+      : `finora ${weekCount(b.targetId, b.week)}`;
+    return `<div class="brow">${avatarHtml(t)}<div class="main"><b>${esc(t.name)}</b> ${betText(b)} · puntata ${b.stake}
+      <div class="hint">settimana ${weekLabel(b.week)}${started ? ` · ${live}` : ''}</div></div>
+      ${isOpen(b.week) ? `<button class="del" data-delbet="${b.id}" title="Ritira la puntata">✕</button>` : '<span class="hint">chiusa</span>'}</div>`;
+  }).join('') : '<div class="hint">Nessuna puntata aperta.</div>';
 
   // leaderboard
-  $('#bBoard').innerHTML = board.map((x, i) => `<div class="brow${x.m.id === me ? ' me' : ''}"><span class="pos">${i + 1}</span>${avatarHtml(x.m)}
+  $('#bBoard').innerHTML = board.map((x) => `<div class="brow${x.m.id === me ? ' me' : ''}"><span class="pos">${posOf(x.total)}</span>${avatarHtml(x.m)}
     <div class="main"><b>${esc(x.m.name)}</b>${x.inPlay ? `<div class="hint">${x.inPlay} in gioco</div>` : ''}</div>
-    <div class="credits">${x.balance + x.inPlay}<small> cr</small></div></div>`).join('');
+    <div class="credits">${x.total}<small> cr</small></div></div>`).join('');
 
   renderMarket(bw);
-  renderHistory(weeks, results);
+  renderBorsaHistory();
+}
+
+function setKind(k) {
+  betKind = k;
+  document.querySelectorAll('#bKind button').forEach((b) => b.classList.toggle('on', b.dataset.k === k));
+  $('#bCountBox').classList.toggle('hidden', k !== 'count');
+  $('#bTopicBox').classList.toggle('hidden', k !== 'topic');
+  $('#bSubmit').textContent = !data.me ? 'Accedi per giocare' : k === 'count' ? 'Scommetti sul numero' : 'Scommetti sul tema';
+  updateGuessHint();
 }
 
 function updateGuessHint() {
   const t = $('#bTarget').value; if (!t) return;
   const cur = mondayOf();
-  const past = [1, 2, 3, 4].map((i) => weekCount(t, wkey(addDays(cur, -7 * i))));
-  const avg = past.reduce((a, b) => a + b, 0) / 4;
-  $('#bGuessHint').textContent = `Media ultime 4 settimane: ${avg.toFixed(1)} · settimana scorsa: ${past[0]}`;
-  if ($('#bGuess').dataset.for !== t) { $('#bGuess').value = Math.round(avg); $('#bGuess').dataset.for = t; }
+  if (betKind === 'count') {
+    const past = [1, 2, 3, 4].map((i) => weekCount(t, wkey(addDays(cur, -7 * i))));
+    const avg = past.reduce((a, b) => a + b, 0) / 4;
+    $('#bGuessHint').textContent = `Media ultime 4 settimane: ${avg.toFixed(1)} · settimana scorsa: ${past[0]}`;
+    if ($('#bGuess').dataset.for !== t) { $('#bGuess').value = Math.round(avg); $('#bGuess').dataset.for = t; }
+  } else {
+    const mine = data.entries.filter((e) => e.memberId === t);
+    const st = topicStats(mine);
+    $('#bTopicList').innerHTML = topicStats(data.entries).map((x) => `<option value="${esc(x.topic)}">`).join('');
+    $('#bTopicChips').innerHTML = st.slice(0, 6).map((x) => `<button type="button" class="chip" data-topic="${esc(x.topic)}">${esc(x.topic)} <small>${Math.round((100 * x.n) / mine.length)}%</small></button>`).join('');
+    $('#bGuessHint').textContent = st.length
+      ? `Da sempre il suo tema preferito è “${st[0].topic}” (${st[0].n} su ${mine.length}). Tocca un tema o scrivine uno nuovo.`
+      : 'Nessuna lamentela registrata finora: scrivi tu un tema.';
+    if ($('#bTopic').dataset.for !== t) { $('#bTopic').value = st.length ? st[0].topic : ''; $('#bTopic').dataset.for = t; }
+    markTopicChip();
+  }
+}
+function markTopicChip() {
+  const v = tkey($('#bTopic').value);
+  document.querySelectorAll('#bTopicChips .chip').forEach((c) => c.classList.toggle('on', tkey(c.dataset.topic) === v));
 }
 
 function renderMarket(bw) {
   const cur = mondayOf();
   const keys = [7, 6, 5, 4, 3, 2, 1, 0].map((i) => wkey(addDays(cur, -7 * i)));   // oldest -> current
+  const since = fromKey(keys[4]).getTime();
   const rows = ranked().map((m) => {
     const series = keys.map((k) => weekCount(m.id, k));
     const now = series[7], last = series[6];
     const avg = (series[3] + series[4] + series[5] + series[6]) / 4;
-    const pool = data.bets.filter((b) => b.targetId === m.id && b.week === bw);
+    const pools = data.borsa.pools.filter((p) => p.targetId === m.id && p.week === bw);
+    const pool = pools.reduce((a, p) => a + p.stake, 0), nBets = pools.reduce((a, p) => a + p.n, 0);
+    const fav = topicStats(data.entries.filter((e) => e.memberId === m.id && e.ts >= since))[0];
     const max = Math.max(1, ...series);
     const bars = series.map((v, i) => `<i style="height:${Math.max(2, (v / max) * 100)}%;background:${colorOf(m)};opacity:${i === 7 ? 0.55 : 1}" title="${weekLabel(keys[i])}: ${v}"></i>`).join('');
     const trend = last > avg + 0.5 ? '<span class="up">▲ in salita</span>' : last < avg - 0.5 ? '<span class="down">▼ in calo</span>' : '<span class="flat">● stabile</span>';
-    return `<div class="mrk">${avatarHtml(m)}<div class="main"><b>${esc(m.name)}</b><div class="hint">${trend}</div></div>
+    return `<div class="mrk">${avatarHtml(m)}<div class="main"><b>${esc(m.name)}</b><div class="hint">${trend}${fav ? ` · parla di ${esc(fav.topic)}` : ''}</div></div>
       <div class="spark">${bars}</div>
       <div class="num"><b>${now}</b><span>questa sett.</span></div>
       <div class="num"><b>${last}</b><span>scorsa</span></div>
       <div class="num"><b>${avg.toFixed(1)}</b><span>media 4</span></div>
-      <div class="num"><b>${pool.reduce((a, b) => a + b.stake, 0)}</b><span>${pool.length} punt${pool.length === 1 ? 'ata' : 'ate'}</span></div></div>`;
+      <div class="num"><b>${pool}</b><span>${nBets} punt${nBets === 1 ? 'ata' : 'ate'}</span></div></div>`;
   });
   $('#bMarket').innerHTML = rows.join('');
 }
 
-function renderHistory(weeks, results) {
+function renderBorsaHistory() {
+  const groups = {};
+  for (const b of data.bets) if (isSettled(b.week) && resultOf(b.id)) {
+    const k = `${b.week}|${b.targetId}|${b.kind}`;
+    (groups[k] = groups[k] || []).push(b);
+  }
+  const weeks = {};
+  for (const [k, bets] of Object.entries(groups)) { const [week, targetId, kind] = k.split('|'); (weeks[week] = weeks[week] || []).push({ targetId, kind, bets, pool: bets.reduce((a, b) => a + b.stake, 0) }); }
   const keys = Object.keys(weeks).sort().reverse().slice(0, 8);
   $('#bHistory').innerHTML = keys.length ? keys.map((k) => `<div class="hweek"><div class="hwk">Settimana ${weekLabel(k)}</div>${
     weeks[k].sort((a, b) => b.pool - a.pool).map((g) => {
       const t = member(g.targetId) || { name: '?' };
-      const bets = [...g.bets].sort((a, b) => results[b.id].net - results[a.id].net);
-      return `<div class="hgroup"><div><b>${esc(t.name)}</b> ha fatto <b>${g.actual}</b> lamentel${g.actual === 1 ? 'a' : 'e'} · piatto ${g.pool}</div>
-        <div class="hbets">${bets.map((b) => { const r = results[b.id]; const p = member(b.playerId) || { name: '?' };
-          return `<span class="hb ${r.net > 0 ? 'w' : r.net < 0 ? 'l' : ''}">${esc(p.name)}: ${b.guess}${r.diff === 0 ? ' 🎯' : ''} → ${r.net > 0 ? '+' : ''}${r.net}</span>`; }).join('')}</div></div>`;
+      let head;
+      if (g.kind === 'topic') {
+        const top = weekTop(g.targetId, k);
+        head = top.length ? `Il tema più frequente di <b>${esc(t.name)}</b>: <b>${top.map((x) => esc(x.topic)).join(' / ')}</b>` : `<b>${esc(t.name)}</b> non si è lamentato`;
+      } else {
+        const n = weekCount(g.targetId, k);
+        head = `<b>${esc(t.name)}</b> ha fatto <b>${n}</b> lamentel${n === 1 ? 'a' : 'e'}`;
+      }
+      const bets = [...g.bets].sort((a, b) => resultOf(b.id).net - resultOf(a.id).net);
+      return `<div class="hgroup"><div>${head} · piatto ${g.pool}</div>
+        <div class="hbets">${bets.map((b) => { const r = resultOf(b.id); const p = member(b.playerId) || { name: '?' };
+          const what = b.kind === 'topic' ? esc(b.topic) : b.guess;
+          const hit = r.won && (b.kind === 'topic' || r.bonus > 0) ? ' 🎯' : '';
+          return `<span class="hb ${r.net > 0 ? 'w' : r.net < 0 ? 'l' : ''}">${esc(p.name)}: ${what}${hit} → ${r.net > 0 ? '+' : ''}${r.net}</span>`; }).join('')}</div></div>`;
     }).join('')}</div>`).join('')
     : '<div class="hint">Ancora nessuna settimana chiusa con puntate. La prima si chiude domenica a mezzanotte.</div>';
 }
@@ -171,21 +197,26 @@ function renderHistory(weeks, results) {
 /* ---------- actions ---------- */
 async function placeBet(ev) {
   ev.preventDefault();
-  const me = player(); if (!me) return;
+  const me = data.me; if (!me) return;
   const targetId = $('#bTarget').value;
-  const guess = Math.max(0, Math.min(999, parseInt($('#bGuess').value, 10) || 0));
   const stake = parseInt($('#bStake').value, 10) || 0;
-  const { results } = settle();
-  const avail = wallets(results)[me].balance;
+  const avail = wallets()[me].available;
   const week = bettingWeek();
+  const t = member(targetId);
   if (stake < 1) return toast('La puntata deve essere almeno 1 credito.');
   if (stake > avail) return toast(`Hai solo ${avail} crediti disponibili.`);
-  if (data.bets.some((b) => b.playerId === me && b.targetId === targetId && b.week === week))
-    return toast(`Hai già puntato su ${member(targetId).name} questa settimana: ritira la puntata per cambiarla.`);
-  const bet = { id: crypto.randomUUID(), playerId: me, targetId, week, guess, stake };
+  if (data.bets.some((b) => b.playerId === me && b.targetId === targetId && b.week === week && b.kind === betKind))
+    return toast(`Hai già fatto questa puntata su ${t.name}: ritirala per cambiarla.`);
+  const bet = { id: crypto.randomUUID(), playerId: me, targetId, week, kind: betKind, stake };
+  if (betKind === 'count') bet.guess = Math.max(0, Math.min(999, parseInt($('#bGuess').value, 10) || 0));
+  else {
+    bet.topic = normTopic($('#bTopic').value).slice(0, 80);
+    if (!bet.topic) return toast('Scrivi o scegli un tema.');
+  }
   data.bets.push(bet);
+  data.borsa.inplay = data.borsa.inplay.filter((x) => x.playerId !== me).concat({ playerId: me, stake: (data.borsa.inplay.find((x) => x.playerId === me)?.stake || 0) + stake });
   renderBorsa();
-  toast(`Puntati ${stake} crediti: ${member(targetId).name} farà ${guess} lamentel${guess === 1 ? 'a' : 'e'}`);
+  toast(`Puntati ${stake} crediti: ${t.name} ` + (bet.kind === 'topic' ? `si lamenterà di “${bet.topic}”` : `farà ${bet.guess} lamentel${bet.guess === 1 ? 'a' : 'e'}`));
   await persist({ type: 'addBet', bet });
 }
 
@@ -194,12 +225,11 @@ function openBorsa() {
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-borsa'));
   renderBorsa();
   window.scrollTo(0, 0);
-  if (!player()) toast('Benvenuto nella Borsa del Mugugno. Prima scegli chi sei.');
 }
 
 /* ---------- events ---------- */
 (function bindBorsa() {
-  // secret entrance: hold the logo for 10 seconds
+  // secret entrance: hold the logo for 5 seconds
   const logo = document.querySelector('.brand img');
   let timer = null, t0 = 0, raf = 0;
   const stop = () => { clearTimeout(timer); cancelAnimationFrame(raf); timer = null; logo.style.filter = ''; };
@@ -217,22 +247,26 @@ function openBorsa() {
   logo.draggable = false;
 
   $('#bClose').addEventListener('click', () => document.querySelector('.nav[data-view=counter]').click());
-  $('#bPlayer').addEventListener('change', (e) => { if (e.target.value) localStorage.setItem(PLAYER_KEY, e.target.value); else localStorage.removeItem(PLAYER_KEY); renderBorsa(); });
   $('#bTarget').addEventListener('change', updateGuessHint);
+  $('#bKind').addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b) setKind(b.dataset.k); });
+  $('#bTopicChips').addEventListener('click', (e) => { const c = e.target.closest('[data-topic]'); if (c) { $('#bTopic').value = c.dataset.topic; markTopicChip(); } });
+  $('#bTopic').addEventListener('input', markTopicChip);
   document.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => {
     $('#bGuess').value = Math.max(0, (parseInt($('#bGuess').value, 10) || 0) + Number(b.dataset.step));
   }));
   $('#bStakeChips').addEventListener('click', (e) => {
-    const c = e.target.closest('[data-s]'); if (!c) return;
-    const me = player(); if (!me) return;
-    const avail = wallets(settle().results)[me].balance;
+    const c = e.target.closest('[data-s]'); if (!c || !data.me) return;
+    const avail = wallets()[data.me].available;
     $('#bStake').value = c.dataset.s === 'all' ? Math.max(1, avail) : Math.min(Number(c.dataset.s), Math.max(1, avail));
   });
   $('#bForm').addEventListener('submit', placeBet);
   $('#bMine').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-delbet]'); if (!b) return;
     if (!confirm('Ritirare questa puntata? I crediti tornano disponibili.')) return;
+    const bet = data.bets.find((x) => x.id === b.dataset.delbet);
     data.bets = data.bets.filter((x) => x.id !== b.dataset.delbet);
+    const ip = data.borsa.inplay.find((x) => x.playerId === data.me);
+    if (ip && bet) ip.stake -= bet.stake;
     renderBorsa();
     await persist({ type: 'deleteBet', id: b.dataset.delbet });
   });
