@@ -111,15 +111,32 @@ function openModal(id) {
   setWeight(1);
   const topics = allTopics();
   $('#topicList').innerHTML = topics.map((t) => `<option value="${esc(t)}">`).join('');
-  // chips: this person's favourite topics first, then global ones
+  // this person's topics, most frequent first (ties: most recent first)
   const mine = {};
-  data.entries.filter((e) => e.memberId === id).forEach((e) => (mine[e.topic] = (mine[e.topic] || 0) + 1));
-  const chipList = [...new Set([...Object.keys(mine).sort((a, b) => mine[b] - mine[a]), ...topics])].slice(0, 10);
+  data.entries.filter((e) => e.memberId === id).forEach((e) => {
+    const t = (mine[e.topic] = mine[e.topic] || { n: 0, last: 0 });
+    t.n++; t.last = Math.max(t.last, e.ts);
+  });
+  const myTopics = Object.keys(mine).sort((a, b) => mine[b].n - mine[a].n || mine[b].last - mine[a].last);
+  const chipList = [...new Set([...myTopics, ...topics])].slice(0, 10);
   $('#chips').innerHTML = chipList.map((t) => `<button type="button" class="chip">${esc(t)}</button>`).join('');
-  $('#fTopic').value = '';
+  // pre-fill the most frequent complaint, so one tap on the button is enough
+  const suggestion = myTopics[0] || topics[0] || '';
+  $('#fTopic').value = suggestion;
+  $('#fHint').textContent = !suggestion ? ''
+    : myTopics[0] ? (mine[suggestion].n > 1
+        ? `Suggerita: la sua lamentela più frequente (${mine[suggestion].n} volte). Tocca un altro tema o scrivi per cambiarla.`
+        : 'Suggerita: la sua ultima lamentela. Tocca un altro tema o scrivi per cambiarla.')
+    : 'Suggerita: la lamentela più frequente della Clique. Tocca un altro tema o scrivi per cambiarla.';
+  markChip();
   $('#fNote').value = '';
   $('#modal').classList.remove('hidden');
-  setTimeout(() => $('#fTopic').focus(), 30);
+  // on a phone don't pop the keyboard: the suggestion is usually what you want
+  if (!matchMedia('(pointer: coarse)').matches) setTimeout(() => { $('#fTopic').focus(); $('#fTopic').select(); }, 30);
+}
+function markChip() {
+  const v = $('#fTopic').value.trim().toLowerCase();
+  document.querySelectorAll('#chips .chip').forEach((c) => c.classList.toggle('on', c.textContent.toLowerCase() === v));
 }
 function setWeight(w) {
   weight = w;
@@ -320,7 +337,10 @@ function bind() {
   $('#fCancel').addEventListener('click', closeModal);
   $('#modal').addEventListener('mousedown', (e) => { if (e.target.id === 'modal') closeModal(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) closeModal(); });
-  $('#chips').addEventListener('click', (e) => { const c = e.target.closest('.chip'); if (c) { $('#fTopic').value = c.textContent; $('#fNote').focus(); } });
+  $('#chips').addEventListener('click', (e) => { const c = e.target.closest('.chip'); if (c) { $('#fTopic').value = c.textContent; markChip(); } });
+  $('#fTopic').addEventListener('input', markChip);
+  // tapping a pre-filled topic selects it, so typing replaces it
+  $('#fTopic').addEventListener('focus', (e) => setTimeout(() => e.target.select(), 0));
   $('#toastUndo').addEventListener('click', undo);
   $('#weights').addEventListener('click', (e) => { const b = e.target.closest('[data-w]'); if (b) setWeight(+b.dataset.w); });
 

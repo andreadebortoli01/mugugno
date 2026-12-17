@@ -190,3 +190,7 @@ input:focus,select:focus{border-color:var(--teal)}
   .login{place-items:center stretch}
   .toast{bottom:calc(84px + env(safe-area-inset-bottom));width:calc(100% - 28px);justify-content:space-between}
 }
+
+.fhint{font-size:12px;color:var(--text-2);min-height:0}
+.fhint:empty{display:none}
+.chip.on{border-color:var(--teal);background:var(--teal-d);color:var(--text)}
